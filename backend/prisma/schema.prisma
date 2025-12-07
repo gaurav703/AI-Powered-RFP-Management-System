@@ -1,0 +1,81 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model RFP {
+  id           String   @id @default(uuid())
+  title        String
+  description  String   @db.Text
+  requirements Json     // Structured requirements from AI
+  budget       Float?
+  deadline     DateTime?
+  status       String   @default("draft") // draft, sent, closed
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  proposals    Proposal[]
+  rfpVendors   RFPVendor[]
+  
+  @@map("rfps")
+}
+
+model Vendor {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  phone         String?
+  contactPerson String?
+  specialties   String[] // Array of specialties
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  proposals     Proposal[]
+  rfpVendors    RFPVendor[]
+  
+  @@map("vendors")
+}
+
+model Proposal {
+  id           String   @id @default(uuid())
+  rfpId        String
+  vendorId     String
+  parsedData   Json     // AI-parsed proposal data
+  totalPrice   Float?
+  deliveryTime String?
+  terms        String?  @db.Text
+  aiScore      Float?   // AI-generated score (0-100)
+  status       String   @default("received") // received, under_review, accepted, rejected
+  emailBody    String?  @db.Text // Original email content
+  receivedAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  rfp          RFP      @relation(fields: [rfpId], references: [id], onDelete: Cascade)
+  vendor       Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  
+  @@map("proposals")
+}
+
+model RFPVendor {
+  id        String   @id @default(uuid())
+  rfpId     String
+  vendorId  String
+  sentAt    DateTime @default(now())
+  
+  // Relations
+  rfp       RFP      @relation(fields: [rfpId], references: [id], onDelete: Cascade)
+  vendor    Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  
+  @@unique([rfpId, vendorId])
+  @@map("rfp_vendors")
+}
